@@ -53,4 +53,4 @@ class Room(models.Model):
         verbose_name_plural = 'Номера'
 
     def __str__(self):
-        return f"{self.room_type}: {self.number}"
+        return f"{self.hotel}:{self.room_type}: {self.number}"

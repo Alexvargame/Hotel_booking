@@ -1,6 +1,7 @@
 
 from pathlib import Path
 import os
+from celery.schedules import crontab
 
 from hotel_booking.config.env import BASE_DIR, APPS_DIR
 
@@ -139,3 +140,21 @@ STATIC_URL = 'static/'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 AUTH_USER_MODEL = 'users.BaseUser'
+
+CELERY_BROKER_URL = 'redis://127.0.0.1:6379/0'
+CELERY_RESULT_BACKEND = 'redis://127.0.0.1:6379/0'
+CELERY_ACCEPT_CONTENT = ['json']
+CELERY_TASK_SERIALIZER = 'json'
+CELERY_RESULT_SERIALIZER = 'json'
+CELERY_TIMEZONE = 'UTC'
+
+CELERY_BEAT_SCHEDULE = {
+    'deactivate_expired_bookings': {
+        'task': 'hotel_booking.hotel_booking_apps.booking.tasks.deactivate_expired_bookings',
+        'schedule': crontab(minute=0, hour='*/1'),  # каждый день в 00:00
+    },
+    'send_reminder': {
+        'task': 'hotel_booking.hotel_booking_apps.booking.tasks.send_reminder',
+        'schedule': crontab(minute=0, hour=0),  # каждый день в 00:00
+    },
+}

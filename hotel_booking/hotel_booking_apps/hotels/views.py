@@ -11,8 +11,12 @@ from rest_framework.pagination import PageNumberPagination
 
 from rest_framework.permissions import IsAuthenticated
 
-from .models import Hotel, Room
+from .models import Hotel, Room, RoomType
 from .serializers import HotelSerializer, RoomSerializer
+
+from hotel_booking.hotel_booking_apps.booking.models import Booking
+from hotel_booking.hotel_booking_apps.review.serializers import ReviewSerializer
+from hotel_booking.hotel_booking_apps.review.models import Review
 
 class HotelsViewApi(APIView):
     permission_classes = []
@@ -74,5 +78,68 @@ class RoomsViewApi(APIView):
 
         return Response(serializer.data)
 
+class RoomAvailableDateViewApi(APIView):
+    permission_classes = []
+    authentication_classes = []
 
+    def post(self, request):
+        check_in = request.data.get('check_in')
+        check_out = request.data.get('check_out')
+        guests = request.data.get('guests')
+
+        hotels = Hotel.objects.all()
+        ROOMS = []
+        for hotel in hotels:
+            temp = {hotel.name: {}}
+            rooms = Room.objects.filter(
+                is_available=True,
+                room_type__capacity__gte=guests,  # фильтр по вместимости через тип
+                hotel_id=hotel.id,
+            )
+            rooms = rooms.exclude(
+                rooms_booking__status__in=['waiting', 'confirmed'],
+                rooms_booking__check_in__lt=check_out,
+                rooms_booking__check_out__gt=check_in
+            )
+            serialeizer = RoomSerializer(rooms, many=True)
+            temp[hotel.name] = serialeizer.data
+            ROOMS.append(temp)
+
+        return Response(ROOMS)
+
+class HotelReviewCreateViewApi(APIView):
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, pk):
+        comment = request.data.get('comment')
+        rating = request.data.get('rating')
+        hotel = get_object_or_404(Hotel, id=pk)
+        if Review.objects.filter(user=request.user, hotel=hotel).exists():
+            return Response({"error": "You have already reviewed this hotel"}, status=400)
+
+        booking = Booking.objects.filter(user=request.user,room__hotel=hotel, status='finished').first()
+        if not booking:
+            return Response({"error": "You need a finished booking in this hotel"}, status=403)
+
+        review = Review.objects.create(
+            user=request.user,
+            hotel=hotel,
+            comment=comment,
+            rating=rating,
+        )
+        serializer = ReviewSerializer(review)
+        return Response(serializer.data, status=201)
+
+
+class HotelReviewsViewApi(APIView):
+    permission_classes = []
+    authentication_classes = []
+
+    def get(self, request, pk):
+        hotel = get_object_or_404(Hotel, id=pk)
+        reviews = Review.objects.filter(hotel=hotel)
+
+        serializer = ReviewSerializer(reviews, many=True)
+        return Response(serializer.data)
 

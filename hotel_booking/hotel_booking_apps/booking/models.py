@@ -30,5 +30,5 @@ class Booking(models.Model):
         return f"{self.user}: {self.room}"
 
     def clean(self):
-        if self.check_in <= self.check_out:
+        if self.check_out <= self.check_in:
             raise ValidationError('check_out must be after check_in')
